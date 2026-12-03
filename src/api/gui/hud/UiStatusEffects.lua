@@ -69,7 +69,8 @@ function UiStatusEffects:calc_max_width()
 end
 
 function UiStatusEffects:default_widget_position(x, y, width, height)
-   return x + 8, height - (72 + 16) - 50
+   local draw = require("internal.draw")
+   return x + 8, height - draw.get_hud_bottom_height() - 50
 end
 
 function UiStatusEffects:relayout(x, y, width, height)

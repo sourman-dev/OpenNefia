@@ -16,6 +16,7 @@ local server = nil
 
 local enable_low_power_mode = true
 local low_power_mode = false
+local is_portmaster = os.getenv("PORTMASTER") == "1"
 
 function love.load(arg)
    draw.init()
@@ -62,7 +63,9 @@ local function start_halt()
 end
 
 function love.update(dt)
-   input.poll_joystick_axes()
+   if not is_portmaster then
+      input.poll_joystick_axes()
+   end
 
    main_state.frame_start = true
 
@@ -254,7 +257,9 @@ love.mousereleased = wrap_error(input.mousereleased)
 love.keypressed = wrap_error(input.keypressed)
 love.keyreleased = wrap_error(input.keyreleased)
 
-love.joystickpressed = wrap_error(input.joystickpressed)
-love.joystickreleased = wrap_error(input.joystickreleased)
+if not is_portmaster then
+   love.joystickpressed = wrap_error(input.joystickpressed)
+   love.joystickreleased = wrap_error(input.joystickreleased)
+end
 
 love.textinput = wrap_error(input.textinput)

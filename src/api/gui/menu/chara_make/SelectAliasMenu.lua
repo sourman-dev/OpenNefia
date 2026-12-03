@@ -11,6 +11,8 @@ local IInput = require("api.gui.IInput")
 local UiTheme = require("api.gui.UiTheme")
 local ICharaMakeMenu = require("api.gui.menu.chara_make.ICharaMakeMenu")
 
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+
 local SelectAliasMenu = class.class("SelectAliasMenu", ICharaMakeMenu)
 
 SelectAliasMenu:delegate("input", IInput)
@@ -33,7 +35,7 @@ local UiListExt = function(select_alias_menu)
 
       if item.locked then
          Draw.set_font(12, "bold") -- 12 - en * 2
-         Draw.text("Locked!", x + 216, y + 2, {20, 20, 140})
+         Draw.text(I18N.get_optional("ui.alias.locked") or "Locked!", x + 230, y + 2, {20, 20, 140})
       end
    end
 
@@ -42,15 +44,15 @@ end
 
 function SelectAliasMenu:init(charamake_data)
    self.charamake_data = charamake_data
-   self.width = 400
-   self.height = 458
+   self.width = is_portmaster and 420 or 400
+   self.height = is_portmaster and 500 or 458
 
    local items = {
       { text = I18N.get("chara_make.common.reroll"), type = "reroll", on_choose = function() self:reroll(true) end }
    }
    table.append(items, table.of(function(i) return { text = "alias" .. i, type = "alias" } end, 16))
 
-   self.list = UiList:new(items)
+   self.list = UiList:new(items, is_portmaster and 21 or nil)
    table.merge(self.list, UiListExt(self))
 
    self.bg_index = 0

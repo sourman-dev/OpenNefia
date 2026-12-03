@@ -20,6 +20,90 @@ local save = require("internal.global.save")
 local Area = require("api.Area")
 local InstancedArea = require("api.InstancedArea")
 local Const = require("api.Const")
+local Stopwatch = require("api.Stopwatch")
+local draw = require("internal.draw")
+
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+local MAX_MAP_CACHE = is_portmaster and 10 or 0
+local map_cache = {}
+local map_cache_order = {}
+
+local function cache_remove(uid)
+   if map_cache[uid] == nil then
+      return
+   end
+   map_cache[uid] = nil
+   for i = #map_cache_order, 1, -1 do
+      if map_cache_order[i] == uid then
+         table.remove(map_cache_order, i)
+      end
+   end
+end
+
+local function cache_touch(uid)
+   for i = #map_cache_order, 1, -1 do
+      if map_cache_order[i] == uid then
+         table.remove(map_cache_order, i)
+         break
+      end
+   end
+   map_cache_order[#map_cache_order + 1] = uid
+end
+
+local function ensure_area_uid(map)
+   if map.area_uid == nil then
+      Log.warn("Autogenerating new area for map '%d'", map.uid)
+      local area = InstancedArea:new()
+      area:add_floor(map)
+      local parent = Area.for_map(map)
+      if parent == nil then
+         Log.warn("Generating new root area since this map isn't part of an area.")
+         parent = "root"
+      end
+      Area.register(area, { parent = parent })
+   end
+end
+
+local function write_map_to_disk(map)
+   local path = Fs.join("map", tostring(map.uid))
+   Log.debug("Saving map %d to %s", map.uid, path)
+   local ok, err = SaveFs.write(path, map, "temp")
+   if not ok then
+      return ok, err
+   end
+   ensure_area_uid(map)
+   return ok, err
+end
+
+local function cache_put(map, dirty)
+   if MAX_MAP_CACHE <= 0 then
+      return
+   end
+   local uid = map.uid
+   local existing = map_cache[uid]
+   map_cache[uid] = {
+      map = map,
+      dirty = (existing and existing.dirty) or not not dirty
+   }
+   cache_touch(uid)
+
+   local current_uid = field.map and field.map.uid or nil
+   while #map_cache_order > MAX_MAP_CACHE do
+      local evict_idx = 1
+      if map_cache_order[evict_idx] == current_uid and #map_cache_order > 1 then
+         evict_idx = 2
+      end
+      local evict_uid = table.remove(map_cache_order, evict_idx)
+      local entry = map_cache[evict_uid]
+      map_cache[evict_uid] = nil
+      if entry and entry.dirty then
+         local ok, err = write_map_to_disk(entry.map)
+         if not ok then
+            Log.error("Failed to flush evicted map %d: %s", evict_uid, tostring(err))
+         end
+      end
+   end
+end
 
 local Map = {}
 
@@ -36,6 +120,7 @@ function Map.set_map(map, load_type, prev_x, prev_y)
    load_type = load_type or "full"
    assert(class.is_an(InstancedMap, map))
    if field.map == map then return end
+   local sw_total = is_portmaster and Stopwatch:new("info") or nil
    if load_type ~= "continue" then
       Map.clear_debris(map)
    end
@@ -44,19 +129,28 @@ function Map.set_map(map, load_type, prev_x, prev_y)
    end
 
    save.base.is_first_turn = true
+   local sw_step = is_portmaster and Stopwatch:new("info") or nil
    map:emit("base.on_map_changed", {load_type=load_type,previous_map=field.map,previous_x=prev_x,previous_y=prev_y})
+   if sw_step then sw_step:p("Map.set_map: on_map_changed") end
    map.visit_times = map.visit_times + 1
 
    local previous_map = field.map
+   if sw_step then sw_step:measure() end
    field:set_map(map)
+   if sw_step then sw_step:p("Map.set_map: field:set_map") end
 
+   if sw_step then sw_step:measure() end
    map:emit("base.after_map_changed", {load_type=load_type,previous_map=previous_map,previous_x=prev_x,previous_y=prev_y})
+   if sw_step then sw_step:p("Map.set_map: after_map_changed") end
 
    for _, obj in map:iter() do
       ISoundHolder.on_set_location(obj, obj.location)
    end
 
+   if sw_step then sw_step:measure() end
    Gui.update_minimap()
+   if sw_step then sw_step:p("Map.set_map: Gui.update_minimap") end
+   if sw_total then sw_total:p("Map.set_map TOTAL") end
    return field.map
 end
 
@@ -67,29 +161,54 @@ end
 --- @tparam InstancedMap map
 --- @treturn bool success
 --- @treturn ?string error
+function Map.flush_cache()
+   if MAX_MAP_CACHE <= 0 then
+      return true
+   end
+   local dirty_total = 0
+   for _, uid in ipairs(map_cache_order) do
+      local entry = map_cache[uid]
+      if entry and entry.dirty then
+         dirty_total = dirty_total + 1
+      end
+   end
+   local sw = is_portmaster and Stopwatch:new("info") or nil
+   local flushed = 0
+   for _, uid in ipairs(map_cache_order) do
+      local entry = map_cache[uid]
+      if entry and entry.dirty then
+         if is_portmaster and dirty_total >= 2 then
+            draw.draw_loading_status(("Đang lưu bản đồ... (%d/%d)"):format(flushed + 1, dirty_total))
+         end
+         local ok, err = write_map_to_disk(entry.map)
+         if not ok then
+            return false, err
+         end
+         entry.dirty = false
+         flushed = flushed + 1
+      end
+   end
+   if sw and flushed > 0 then
+      sw:p(("Map.flush_cache (%d maps)"):format(flushed))
+   end
+   return true
+end
+
+function Map.clear_cache()
+   map_cache = {}
+   map_cache_order = {}
+end
+
 function Map.save(map)
    class.assert_is_an(InstancedMap, map)
-   local path = Fs.join("map", tostring(map.uid))
-   Log.debug("Saving map %d to %s", map.uid, path)
+   ensure_area_uid(map)
 
-   local ok, err = SaveFs.write(path, map, "temp")
-   if not ok then
-      return ok, err
+   if MAX_MAP_CACHE > 0 then
+      cache_put(map, true)
+      return true
    end
 
-   if map.area_uid == nil then
-      Log.warn("Autogenerating new area for map '%d'", map.uid)
-      local area = InstancedArea:new()
-      area:add_floor(map)
-      local parent = Area.for_map(map)
-      if parent == nil then
-         Log.warn("Generating new root area since this map isn't part of an area.")
-         parent = "root"
-      end
-      Area.register(area, { parent = parent })
-   end
-
-   return ok, err
+   return write_map_to_disk(map)
 end
 
 function Map.exists(map_or_uid)
@@ -104,6 +223,9 @@ function Map.exists(map_or_uid)
       uid = map_or_uid
    end
    assert(type(uid) == "number")
+   if map_cache[uid] ~= nil then
+      return true
+   end
    local path = Fs.join("map", tostring(uid))
    return SaveFs.exists(path, "temp")
 end
@@ -118,6 +240,16 @@ end
 function Map.load(uid)
    assert(type(uid) == "number")
 
+   local cached = map_cache[uid]
+   if cached then
+      cache_touch(uid)
+      if is_portmaster then
+         Log.info("[Map.load] RAM cache HIT for map %d (0ms)", uid)
+      end
+      return true, cached.map
+   end
+
+   local sw = is_portmaster and Stopwatch:new("info") or nil
    object.clear_last_deserialized_objects()
 
    local path = Fs.join("map", tostring(uid))
@@ -137,6 +269,11 @@ function Map.load(uid)
       obj:instantiate()
    end
 
+   cache_put(map, false)
+   if sw then
+      sw:p(("Map.load DISK (%d)"):format(uid))
+   end
+
    return success, map
 end
 
@@ -146,10 +283,16 @@ function Map.delete(uid)
    end
    assert(type(uid) == "number")
 
+   local was_cached = map_cache[uid] ~= nil
+   cache_remove(uid)
+
    Event.trigger("base.on_map_deleted", {map_uid=uid})
 
    local path = Fs.join("map", tostring(uid))
    Log.debug("Deleting map %d from %s", uid, path)
+   if not SaveFs.exists(path, "temp") then
+      return was_cached
+   end
    local success, err = SaveFs.delete(path, "temp")
    if not success then
       return false, err
@@ -582,6 +725,8 @@ function Map.travel_to(map, params)
       return true
    end
 
+   local sw_total = is_portmaster and Stopwatch:new("info") or nil
+
    local x, y
    if type(params.start_x) == "number" and type(params.start_y) == "number" then
       x = params.start_x
@@ -653,12 +798,19 @@ function Map.travel_to(map, params)
    current:emit("base.on_map_leave", {next_map=map})
    -- <<<<<<<< shade2/map.hsp:1892 	loop ..
 
+   local sw_step = is_portmaster and Stopwatch:new("info") or nil
    if not current.is_temporary then
       Map.save(current)
    end
+   if sw_step then sw_step:p("Map.travel_to: Map.save(current)") end
 
+   if sw_step then sw_step:measure() end
    Map.set_map(map, "traveled", prev_x, prev_y)
+   if sw_step then sw_step:p("Map.travel_to: Map.set_map") end
+
+   if sw_step then sw_step:measure() end
    collectgarbage()
+   if sw_step then sw_step:p("Map.travel_to: collectgarbage") end
 
    if current.is_temporary then
       local path = Fs.join("map", tostring(current.uid))
@@ -668,7 +820,10 @@ function Map.travel_to(map, params)
       end
    end
 
+   if sw_step then sw_step:measure() end
    Gui.update_screen()
+   if sw_step then sw_step:p("Map.travel_to: Gui.update_screen") end
+   if sw_total then sw_total:p(("Map.travel_to TOTAL (%d -> %d)"):format(current.uid, map.uid)) end
 
    return true
 end

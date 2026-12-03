@@ -309,10 +309,18 @@ function Gui.visible_tile_bounds(x, y, width, height)
    return Draw.get_coords():find_bounds(x, y, width, height)
 end
 
+function Gui.message_window_height()
+   return draw.get_message_window_height()
+end
+
+function Gui.hud_bottom_height()
+   return draw.get_hud_bottom_height()
+end
+
 --- Returns the screen Y coordinate of the message window. Use for
 --- checking occlusion of a point with the message window.
 function Gui.message_window_y()
-   return Draw.get_height() - 72
+   return Draw.get_height() - draw.get_message_window_height()
 end
 
 function Gui.key_held_frames()

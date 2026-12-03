@@ -7,7 +7,7 @@ local I18N = require("api.I18N")
 local CharaMakeCaption = class.class("CharaMakeCaption", {IUiElement, ISettable})
 
 function CharaMakeCaption:init(caption)
-   self.width = 760
+   self.width = math.min(760, Draw.get_width() - 24)
    self.height = 24
 
    self.caption = I18N.get_optional(caption) or caption
@@ -24,7 +24,7 @@ function CharaMakeCaption:relayout(x, y)
    self.y = y or self.y
    self.t = UiTheme.load(self)
 
-   local width = math.min(Draw.text_width(self.caption) + 45, 760)
+   local width = math.min(Draw.text_width(self.caption) + 45, 760, Draw.get_width() - 24)
 
    self.width = width
 

@@ -33,6 +33,14 @@ function shadow_layer:relayout()
    self.t = UiTheme.load(self)
 end
 
+function shadow_layer:set_map_size(width, height)
+   self.width = width
+   self.height = height
+   self.shadow_batch.width = width
+   self.shadow_batch.height = height
+   self.shadow_batch.tiles = table.of_2d(0, width + 4, height + 4, true)
+end
+
 function shadow_layer:reset()
    self.batch_inds = {}
    self.lights = {}

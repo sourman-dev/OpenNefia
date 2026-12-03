@@ -12,6 +12,7 @@ local UiStatusEffects = require("api.gui.hud.UiStatusEffects")
 local UiSkillTracker = require("api.gui.hud.UiSkillTracker")
 local UiAutoTurn = require("api.gui.hud.UiAutoTurn")
 local UiDiagonalArrows = require("api.gui.hud.UiDiagonalArrows")
+local draw = require("internal.draw")
 
 local function add_default_widgets()
    Gui.add_hud_widget(UiMessageWindow:new(), "hud_message_window")
@@ -28,7 +29,7 @@ local function add_default_widgets()
 
    local position, refresh
    position = function(self, x, y, width, height)
-      return math.floor((width - 84) / 2) - 100, height - (72 + 16) - 12
+      return math.floor((width - 84) / 2) - 100, height - draw.get_hud_bottom_height() - 12
    end
    refresh = function(self, player)
       self:set_data(player.hp, player:calc("max_hp"))
@@ -36,7 +37,7 @@ local function add_default_widgets()
    Gui.add_hud_widget(UiBar:new("hud_hp_bar", 0, 0, true), "hud_hp_bar", { position = position, refresh = refresh })
 
    position = function(self, x, y, width, height)
-      return math.floor((width - 84) / 2) + 40, height - (72 + 16) - 12
+      return math.floor((width - 84) / 2) + 40, height - draw.get_hud_bottom_height() - 12
    end
    refresh = function(self, player)
       self:set_data(player.mp, player:calc("max_mp"))

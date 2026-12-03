@@ -1,6 +1,7 @@
 local Draw = require("api.Draw")
 local IUiWidget = require("api.gui.IUiWidget")
 local UiTheme = require("api.gui.UiTheme")
+local draw = require("internal.draw")
 
 local UiGoldPlatinum = class.class("UiGoldPlatinum", IUiWidget)
 
@@ -10,7 +11,7 @@ function UiGoldPlatinum:init()
 end
 
 function UiGoldPlatinum:default_widget_position(x, y, width, height)
-   return width - 240, height - (72 + 16) - 16
+   return width - 240, height - draw.get_hud_bottom_height() - 16
 end
 
 function UiGoldPlatinum:default_widget_z_order()

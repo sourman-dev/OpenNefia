@@ -3,6 +3,7 @@ local ISettable = require("api.gui.ISettable")
 local IUiWidget = require("api.gui.IUiWidget")
 local UiTheme = require("api.gui.UiTheme")
 local data = require("internal.data")
+local draw = require("internal.draw")
 
 local UiBuffs = class.class("UiBuffs", { IUiWidget, ISettable })
 
@@ -11,7 +12,7 @@ function UiBuffs:init()
 end
 
 function UiBuffs:default_widget_position(x, y, width, height)
-   return width - 40, height - (72 + 16) - 40
+   return width - 40, height - draw.get_hud_bottom_height() - 40
 end
 
 function UiBuffs:default_widget_refresh(player)

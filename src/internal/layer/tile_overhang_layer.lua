@@ -48,6 +48,13 @@ end
 function tile_overhang_layer:relayout()
 end
 
+function tile_overhang_layer:set_map_size(width, height)
+   self.width = width
+   self.height = height
+   self.overhang_batch.width = width
+   self.overhang_batch.height = height
+end
+
 function tile_overhang_layer:reset()
    self.top_shadows = {}
    self.bottom_shadows = {}

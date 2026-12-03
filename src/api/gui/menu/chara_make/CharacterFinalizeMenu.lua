@@ -13,6 +13,10 @@ local InputHandler = require("api.gui.InputHandler")
 local CharaMake = require("api.CharaMake")
 local CharacterInfoMenu = require("api.gui.menu.CharacterInfoMenu")
 local ICharaMakeMenu = require("api.gui.menu.chara_make.ICharaMakeMenu")
+local Text = require("mod.elona.api.Text")
+local TextPrompt = require("api.gui.TextPrompt")
+
+local is_portmaster = os.getenv("PORTMASTER") == "1"
 
 local CharacterFinalizeMenu = class.class("CharacterFinalizeMenu", ICharaMakeMenu)
 
@@ -94,7 +98,8 @@ function CharacterFinalizeMenu:reroll(play_sound)
    Skill.apply_class_params(chara, chara.class)
    chara.gender = gender
 
-   chara.name = "????"
+   self.rolled_name = Text.random_english_name(chara.gender, self.rolled_name)
+   chara.name = self.rolled_name
    chara.level = 1
 
    for skill_id, skill in pairs(self.skills) do
@@ -154,11 +159,21 @@ function CharacterFinalizeMenu:update()
       CharaMake.set_caption("chara_make.final_screen.are_you_satisfied.prompt")
       local res = prompt_final()
       if res.index == 1 then
+         if is_portmaster then
+            self.name = self.rolled_name or self.charamake_data.chara.name
+            Gui.play_sound("base.skill")
+            return true
+         end
+
          CharaMake.set_caption("chara_make.final_screen.what_is_your_name")
 
-         local name, canceled = Input.query_text(10)
+         local name, canceled = TextPrompt:new(10, true, true, true, 0, self.rolled_name):query()
          if not canceled then
-            self.name = name
+            if name ~= nil and name ~= "" then
+               self.name = name
+            else
+               self.name = self.rolled_name or self.charamake_data.chara.name
+            end
             Gui.play_sound("base.skill")
             return true
          end

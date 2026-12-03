@@ -13,6 +13,7 @@ local draw = require("internal.draw")
 local draw_callbacks = require("internal.draw_callbacks")
 local main_state = require("internal.global.main_state")
 
+local is_portmaster = os.getenv("PORTMASTER") == "1"
 local field_layer = class.class("field_layer", IUiLayer)
 
 field_layer:delegate("keys", IInput)
@@ -36,6 +37,8 @@ function field_layer:init()
    self.no_scroll_this_update = false
 
    self.view_centered = false
+   self.zoom_levels = { 1.0, 1.35, 1.6 }
+   self.zoom_index = is_portmaster and 2 or 1
 
    self.loaded = false
    self.map_changed = false
@@ -90,11 +93,26 @@ function field_layer:init_global_data()
 end
 
 function field_layer:get_renderer_y_offset()
-   local y_offset = -(72 + 16)
+   local y_offset = -draw.get_hud_bottom_height()
    if self.view_centered then
       y_offset = 0
    end
    return y_offset
+end
+
+function field_layer:cycle_zoom()
+   if not self.renderer then
+      return
+   end
+   self.zoom_index = (self.zoom_index % #self.zoom_levels) + 1
+   local zoom = self.zoom_levels[self.zoom_index]
+   self.renderer:set_zoom(zoom)
+   self:update_draw_pos()
+   self.renderer:update(0)
+   local Gui = require("api.Gui")
+   local I18N = require("api.I18N")
+   local pct = math.floor(zoom * 100 + 0.5)
+   Gui.mes(I18N.get_optional("ui.zoom_level", pct) or ("Zoom: %d%%"):format(pct))
 end
 
 function field_layer:set_map(map)
@@ -105,6 +123,7 @@ function field_layer:set_map(map)
    self.map:redraw_all_tiles()
    if self.renderer == nil then
       self.renderer = MapRenderer:new(map, self.draw_layer_spec)
+      self.renderer:set_zoom(self.zoom_levels[self.zoom_index])
    else
       self.renderer:set_map(map)
    end

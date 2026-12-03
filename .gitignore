@@ -11,3 +11,4 @@ TAGS
 /editor/vscode/node_modules
 /editor/vscode/.vscode-test/
 .DS_Store
+/dist/

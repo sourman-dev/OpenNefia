@@ -6,22 +6,31 @@ local Compress = require("api.Compress")
 --- @module SaveFs
 local SaveFs = {}
 
-local function compress(str)
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+
+local function compress(str, kind)
+   if is_portmaster then
+      return "NRAW" .. str
+   end
    if love.data == nil then
       return str
    end
-   return Compress.compress("string", "gzip", str, -1)
+   local level = -1
+   return Compress.compress("string", "gzip", str, level)
 end
 
 local function decompress(dat)
+   if type(dat) == "string" and dat:sub(1, 4) == "NRAW" then
+      return dat:sub(5)
+   end
    if love.data == nil then
       return dat
    end
    return Compress.decompress("string", "gzip", dat)
 end
 
-function SaveFs.serialize(obj)
-   return compress(binser.serialize(obj))
+function SaveFs.serialize(obj, kind)
+   return compress(binser.serialize(obj), kind)
 end
 
 function SaveFs.deserialize(str)
@@ -63,7 +72,7 @@ local function load_path(child_path, kind, save_name)
 end
 
 function SaveFs.write(path, obj, kind, save_name)
-   local str = SaveFs.serialize(obj)
+   local str = SaveFs.serialize(obj, kind)
    return SaveFs.write_raw(path, str, kind, save_name)
 end
 
@@ -155,6 +164,11 @@ end
 function SaveFs.save_game(save)
    assert(save)
 
+   local ok, err = require("api.Map").flush_cache()
+   if not ok then
+      error("Failed to flush cached maps: " .. tostring(err))
+   end
+
    Log.debug("Copying save to %s", save)
 
    for path, _ in pairs(touched_paths) do
@@ -179,6 +193,11 @@ function SaveFs.load_game(save)
       return false, ("Save '%s' does not exist yet."):format(save)
    end
 
+   local Map = package.loaded["api.Map"]
+   if Map then
+      Map.clear_cache()
+   end
+
    Log.debug("Setting save cache to %s", save)
 
    current_save = save
@@ -189,6 +208,11 @@ end
 
 function SaveFs.clear()
    Log.debug("Clearing save cache")
+
+   local Map = package.loaded["api.Map"]
+   if Map then
+      Map.clear_cache()
+   end
 
    current_save = nil
    touched_paths = {}

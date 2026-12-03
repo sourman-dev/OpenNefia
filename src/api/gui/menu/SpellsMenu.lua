@@ -149,7 +149,7 @@ function SpellsMenu:assign_shortcut(index)
 end
 
 function SpellsMenu:relayout(x, y)
-   self.width = 730
+   self.width = math.min(730, Draw.get_width() - 16)
    self.height = 438
    self.x, self.y = Ui.params_centered(self.width, self.height)
 

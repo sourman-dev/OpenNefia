@@ -2,8 +2,9 @@ local binary_reader = require("internal.binary_reader")
 local Stopwatch = require("api.Stopwatch")
 local Env = require("api.Env")
 local Log = require("api.Log")
+local fs = require("util.fs")
 
-local ffi, fs, vips, ok
+local ffi, vips, ok
 if jit then
    ffi = require("ffi")
    ok, vips = pcall(require, "vips")
@@ -251,6 +252,23 @@ local image_cache = {}
 --- @tparam string source
 --- @tparam[opt] {uint,uint,uint} key_color
 --- @treturn love.graphics.Image
+local function load_png_with_key_color(png_path, key_color)
+   local img_data = love.image.newImageData(png_path)
+   local kr, kg, kb = key_color[1], key_color[2], key_color[3]
+   img_data:mapPixel(function(_, _, r, g, b, a)
+      local ir = math.floor(r * 255 + 0.5)
+      local ig = math.floor(g * 255 + 0.5)
+      local ib = math.floor(b * 255 + 0.5)
+      if ir == kr and ig == kg and ib == kb then
+         return 0, 0, 0, 0
+      end
+      return r, g, b, a
+   end)
+   local image = love.graphics.newImage(img_data)
+   img_data:release()
+   return image
+end
+
 function bmp_convert.load_image(source, key_color)
    local key = 0
 
@@ -272,7 +290,19 @@ function bmp_convert.load_image(source, key_color)
 
    local image
    if string.match(source, "%.bmp$") and not Env.is_headless() then
-      image = bmp_convert.convert(source, key_color)
+      local base = source:gsub("%.bmp$", "")
+      local ck0_path = base .. ".ck0.png"
+      local png_path = base .. ".png"
+
+      if key_color and key_color[1] == 0 and key_color[2] == 0 and key_color[3] == 0 and fs.exists(ck0_path) then
+         image = love.graphics.newImage(ck0_path)
+      elseif key_color == nil and fs.exists(png_path) then
+         image = love.graphics.newImage(png_path)
+      elseif key_color and fs.exists(png_path) then
+         image = load_png_with_key_color(png_path, key_color)
+      else
+         image = bmp_convert.convert(source, key_color)
+      end
    else
       image = love.graphics.newImage(source)
    end

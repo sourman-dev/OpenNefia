@@ -88,6 +88,22 @@ function field_renderer:set_layer_enabled(tag, enabled)
 end
 
 function field_renderer:set_map_size(map_width, map_height, layers)
+   if self.layers and (layers == nil or layers == self.draw_layer_spec) then
+      self.map_width = map_width
+      self.map_height = map_height
+      self.draw_x = 0
+      self.draw_y = 0
+      self.screen_updated = true
+      for _, layer in self.layers:iter() do
+         if layer.set_map_size then
+            layer:set_map_size(map_width, map_height)
+         end
+         layer:reset()
+      end
+      return
+   end
+
+   self.draw_layer_spec = layers
    self:init(map_width, map_height, layers)
 end
 

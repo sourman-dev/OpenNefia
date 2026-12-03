@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "name": "opennefia.zip",
+  "items": [
+    "OpenNefia.sh",
+    "opennefia"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "OpenNefia",
+    "porter": [
+      "Local Build"
+    ],
+    "desc": "Open-source LÖVE2D engine reimplementation of the Japanese roguelike RPG Elona.",
+    "desc_md": null,
+    "inst": "Install LÖVE 11.5 runtime via PortMaster Runtime Manager if not already installed.",
+    "inst_md": null,
+    "genres": [
+      "rpg",
+      "strategy"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": true,
+    "runtime": "love_11.5.squashfs",
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}

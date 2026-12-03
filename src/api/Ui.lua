@@ -24,13 +24,13 @@ function Ui.params_centered(width, height, tiled)
       tiled = Gui.get_active_state() == "in_game"
    end
 
-   local x = (Draw.get_width() - width) / 2
+   local x = math.max(0, (Draw.get_width() - width) / 2)
    local y
    if tiled then
-      local tiled_height = Draw.get_height() / tile_size
-      y = ((tiled_height - 2) * tile_size - height) / 2 + 8
+      local avail_h = Draw.get_height() - Gui.hud_bottom_height()
+      y = math.max(8, math.floor((avail_h - height) / 2))
    else
-      y = (Draw.get_height() - height) / 2
+      y = math.max(8, math.floor((Draw.get_height() - height) / 2))
    end
 
    return x, y, width, height

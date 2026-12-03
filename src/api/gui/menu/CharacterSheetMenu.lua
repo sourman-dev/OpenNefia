@@ -193,7 +193,7 @@ function CharacterSheetMenu:text_level()
          I18N.get("god." .. god_name .. ".name"),
          guild_name,
       }, 14)
-   self.texts["level_val"]:relayout(self.x + 410, self.y + 45)
+   self.texts["level_val"]:relayout(self.x + 418, self.y + 45)
 
 end
 
@@ -236,7 +236,7 @@ function CharacterSheetMenu:text_name()
          {20, 10, 0},
          4, 4)
 
-   self.texts["name_val"]:relayout(self.x + 68, -- + en * ((i > 3) * 12)
+   self.texts["name_val"]:relayout(self.x + 82, -- + en * ((i > 3) * 12)
                                    self.y + 60)
 end
 
@@ -290,7 +290,7 @@ function CharacterSheetMenu:text_time()
          tostring(kills),
          conv_play_time(time)
       }, 14)
-   self.texts["time_val"]:relayout(self.x + 80, self.y + 299)
+   self.texts["time_val"]:relayout(self.x + 88, self.y + 299)
 end
 
 function CharacterSheetMenu:text_weight()
@@ -315,7 +315,7 @@ function CharacterSheetMenu:text_weight()
          Ui.display_weight(equip_weight) .. " " .. Ui.display_armor_class(equip_weight),
          I18N.get("ui.chara_sheet.weight.level_counter", deepest_level)
       }, 14)
-   self.texts["weight_val"]:relayout(self.x + 287, self.y + 299)
+   self.texts["weight_val"]:relayout(self.x + 294, self.y + 299)
 end
 
 function CharacterSheetMenu:text_fame()
@@ -360,7 +360,7 @@ function CharacterSheetMenu:text_fame()
          fame,
          karma
       }, 14)
-   self.texts["fame_val"]:relayout(self.x + 310, self.y + 151)
+   self.texts["fame_val"]:relayout(self.x + 320, self.y + 151)
 end
 
 function CharacterSheetMenu:relayout(x, y)
@@ -401,15 +401,15 @@ end
 
 function CharacterSheetMenu:potential_string(pot)
    if pot >= 200 then
-      return "Superb"
+      return I18N.get_optional("ui.chara_sheet.potential.superb") or "Superb"
    elseif pot >= 150 then
-      return "Great"
+      return I18N.get_optional("ui.chara_sheet.potential.great") or "Great"
    elseif pot >= 100 then
-      return "Good"
+      return I18N.get_optional("ui.chara_sheet.potential.good") or "Good"
    elseif pot >= 50 then
-      return "Bad"
+      return I18N.get_optional("ui.chara_sheet.potential.bad") or "Bad"
    end
-   return "Hopeless"
+   return I18N.get_optional("ui.chara_sheet.potential.hopeless") or "Hopeless"
 end
 
 function CharacterSheetMenu:draw_attribute_name(attr, x, y)
@@ -433,10 +433,10 @@ function CharacterSheetMenu:draw_attributes()
 
    for i, attr in ipairs(ATTRS) do
       Draw.set_color(0, 0, 0)
-      local x = self.x + 92
+      local x = self.x + 102
       local y = self.y + 152 + (i - 1) * 15
       self:draw_attribute_name(attr, x, y)
-      self:draw_attribute_potential(attr, x + 84, y)
+      self:draw_attribute_potential(attr, x + 76, y)
    end
 end
 
@@ -554,7 +554,7 @@ function CharacterSheetMenu:draw_buffs()
    local buff_desc = self.buff_list:get_hint()
 
    Draw.set_font(13)
-   Draw.text(buff_desc, self.x + 108, self.y + 366, {0, 0, 0})
+   Draw.text(buff_desc, self.x + 116, self.y + 366, {0, 0, 0})
    Draw.set_font(11, "bold") -- + sizefix * 2 - en * 2
    Draw.text(I18N.get("ui.chara_sheet.buff.hint"),
              self.x + 70,

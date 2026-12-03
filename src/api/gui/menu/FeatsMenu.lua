@@ -11,6 +11,8 @@ local InputHandler = require("api.gui.InputHandler")
 local IInput = require("api.gui.IInput")
 local UiTheme = require("api.gui.UiTheme")
 
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+
 local FeatsMenu = class.class("FeatsMenu", IUiLayer)
 
 FeatsMenu:delegate("input", IInput)
@@ -86,10 +88,21 @@ local UiListExt = function(feats_menu)
       feats_menu.t.base.trait_icons:draw_region(icon, x + name_x_offset, y - 4, nil, nil, {255, 255, 255})
 
       if draw_name then
-         UiList.draw_item_text(self, text, item, i, x + new_x_offset, y, x_offset, color)
-         Draw.text(item.menu_desc, x + 186, y + 2, color)
+         local clamped_name = Ui.cutoff_text(text, 182)
+         UiList.draw_item_text(self, clamped_name, item, i, x + new_x_offset, y, x_offset, color)
+         local desc = item.menu_desc or ""
+         local max_desc_w = math.max(120, feats_menu.width - 295)
+         if Draw.text_width(desc) > max_desc_w then
+            desc = Ui.cutoff_text(desc, math.max(0, max_desc_w - Draw.text_width("..."))) .. "..."
+         end
+         Draw.text(desc, x + 212, y + 2, color)
       else
-         UiList.draw_item_text(self, text, item, i, x + new_x_offset, y, x_offset, color)
+         local max_row_w = math.max(180, feats_menu.width - 100)
+         local clamped_row = text
+         if Draw.text_width(clamped_row) > max_row_w then
+            clamped_row = Ui.cutoff_text(clamped_row, math.max(0, max_row_w - Draw.text_width("..."))) .. "..."
+         end
+         UiList.draw_item_text(self, clamped_row, item, i, x + new_x_offset, y, x_offset, color)
       end
    end
 
@@ -189,7 +202,7 @@ function FeatsMenu:init(chara, chara_make)
 
    self.data = FeatsMenu.generate_list(self.chara)
 
-   self.pages = UiList:new_paged(self.data, 15)
+   self.pages = UiList:new_paged(self.data, is_portmaster and 13 or 15)
    table.merge(self.pages, UiListExt(self))
 
    local key_hints = self:make_key_hints()
@@ -248,8 +261,8 @@ function FeatsMenu:on_query()
 end
 
 function FeatsMenu:relayout(x, y)
-   self.width = 730
-   self.height = 430
+   self.width = math.min(730, Draw.get_width() - 16)
+   self.height = is_portmaster and 454 or 430
    self.x, self.y = Ui.params_centered(self.width, self.height)
 
    if self.chara_make then
@@ -268,7 +281,7 @@ function FeatsMenu:draw()
 
    Ui.draw_topic("trait.window.name", self.x + 46, self.y + 36)
    -- UNUSED trait.window.level
-   Ui.draw_topic("trait.window.detail", self.x + 255, self.y + 36)
+   Ui.draw_topic("trait.window.detail", self.x + 270, self.y + 36)
    self.t.base.inventory_icons:draw_region(11, self.x + 46, self.y - 16)
    self.t.base.deco_feat_a:draw(self.x + self.width - 56, self.y + self.height - 198)
    self.t.base.deco_feat_b:draw(self.x, self.y)

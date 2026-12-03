@@ -8,6 +8,20 @@ local atlases = require("internal.global.atlases")
 
 local chip_layer = class.class("chip_layer", IDrawLayer)
 
+local cached_shadow_shader = nil
+local function get_shadow_shader()
+   if cached_shadow_shader == nil then
+      cached_shadow_shader = love.graphics.newShader([[
+vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
+{
+    vec4 textureColor = Texel(tex, texture_coords);
+    return vec4(1, 1, 1, textureColor.a * color.a);
+}
+]])
+   end
+   return cached_shadow_shader
+end
+
 function chip_layer:init(width, height)
    self.width = width
    self.height = height
@@ -25,13 +39,18 @@ function chip_layer:init(width, height)
    self.stacking_inds = {}
    self.uid_to_index = {}
 
-   self.shadow_shader = love.graphics.newShader([[
-vec4 effect(vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords)
-{
-    vec4 textureColor = Texel(tex, texture_coords);
-    return vec4(1, 1, 1, textureColor.a * color.a);
-}
-]])
+   self.shadow_shader = get_shadow_shader()
+end
+
+function chip_layer:set_map_size(width, height)
+   self.width = width
+   self.height = height
+   self.chip_batch.width = width
+   self.chip_batch.height = height
+   self.shadow_batch.width = width
+   self.shadow_batch.height = height
+   self.drop_shadow_batch.width = width
+   self.drop_shadow_batch.height = height
 end
 
 function chip_layer:default_z_order()

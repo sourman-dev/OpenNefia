@@ -3,7 +3,6 @@ local Gui = require("api.Gui")
 local Env = require("api.Env")
 local DebugStatsHook = require("mod.tools.api.debug.DebugStatsHook")
 local FuzzyFinderPrompt = require("mod.tools.api.FuzzyFinderPrompt")
-local MapEditor = require("mod.map_editor.api.MapEditor")
 
 local Debug = {}
 
@@ -135,6 +134,7 @@ function Debug.query_debug_menu()
       elseif index == 6 then
          DebugStatsHook.clear_results()
       elseif index == 7 then
+         local MapEditor = require("mod.map_editor.api.MapEditor")
          MapEditor:new():query()
       end
    end

@@ -3,6 +3,7 @@ local IKeyInput = require("api.gui.IKeyInput")
 local config = require("internal.config")
 local draw = require("internal.draw")
 
+local is_portmaster = os.getenv("PORTMASTER") == "1"
 local input = {}
 
 local key_handler = nil
@@ -58,6 +59,13 @@ local function normalize_key(scancode)
 end
 
 function input.keypressed(key, scancode, isrepeat)
+   if is_portmaster and key == "f6" and not isrepeat then
+      local Gui = require("api.Gui")
+      if Gui.get_active_state() == "in_game" then
+         require("game.field"):cycle_zoom()
+         return
+      end
+   end
    if key_handler then
       key_handler:receive_key(normalize_key(key), true, false, isrepeat)
    end

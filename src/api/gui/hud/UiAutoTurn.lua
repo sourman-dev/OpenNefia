@@ -6,11 +6,13 @@ local UiShadowedText = require("api.gui.UiShadowedText")
 local save = require("internal.global.save")
 local data = require("internal.data")
 local Log = require("api.Log")
+local I18N = require("api.I18N")
+local draw = require("internal.draw")
 
 local UiAutoTurn = class.class("UiAutoTurn", IUiWidget)
 
 function UiAutoTurn:init()
-   self.text = UiShadowedText:new("AUTO TURN", 13)
+   self.text = UiShadowedText:new(I18N.get_optional("ui.auto_turn") or "AUTO TURN", 13)
    self.callback = nil
    self.dt = 0
    self.shown = false
@@ -31,7 +33,7 @@ end
 
 function UiAutoTurn:default_widget_position(x, y, width, height)
    -- >>>>>>>> shade2/screen.hsp:387 	sx=windowW-156 : sy=inf_ver-30 : w=148 : h=25	 ...
-   return width - 156, height - 72 - 16 - 30, 148, 25
+   return width - 156, height - draw.get_hud_bottom_height() - 30, 148, 25
    -- <<<<<<<< shade2/screen.hsp:387 	sx=windowW-156 : sy=inf_ver-30 : w=148 : h=25	 ..
 end
 

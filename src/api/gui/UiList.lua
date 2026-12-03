@@ -10,6 +10,8 @@ local IList = require("api.gui.IList")
 local IPaged = require("api.gui.IPaged")
 local PagedListModel = require("api.gui.PagedListModel")
 
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+
 local UiList = class.class("UiList", IUiList)
 UiList:delegate("model", IList)
 UiList:delegate("model", IPaged)
@@ -23,7 +25,7 @@ function UiList:init(items, item_height, item_offset_x, item_offset_y)
    else
       self.model = ListModel:new(items)
    end
-   self.item_height = item_height or 19
+   self.item_height = item_height or (is_portmaster and 23 or 19)
    self.item_offset_x = item_offset_x or 0
    self.item_offset_y = item_offset_y or -2
 
@@ -122,13 +124,15 @@ function UiList:draw_item_text(text, item, i, x, y, x_offset, color)
 
    x_offset = x_offset or 0
    if selected then
-      local width = math.clamp(Draw.text_width(text) + 32 + x_offset, 10, 480)
+      local max_w = self.width and math.max(160, self.width - 36) or 480
+      local width = math.clamp(Draw.text_width(text) + 32 + x_offset, 10, math.min(480, max_w))
+      local bar_h = math.max(19, self.item_height or 19)
       Draw.set_blend_mode("subtract")
       Draw.set_color(30, 10, 0)
-      Draw.filled_rect(x, y - 2, width, 19)
+      Draw.filled_rect(x, y - 2, width, bar_h)
       Draw.set_blend_mode("add")
       Draw.set_color(50, 50, 50)
-      Draw.filled_rect(x+1, y - 1, width-2, 17)
+      Draw.filled_rect(x+1, y - 1, width-2, bar_h - 2)
       Draw.set_blend_mode("alpha")
       Draw.set_color(255, 255, 255)
       self.t.base.list_bullet:draw(x + width - 20, y + 2, nil, nil)

@@ -11,8 +11,10 @@ local MapEntrance = require("mod.elona_sys.api.MapEntrance")
 local Weather = require("mod.elona.api.Weather")
 local Adventurer = require("mod.elona.api.Adventurer")
 local Sidequest = require("mod.elona_sys.sidequest.api.Sidequest")
+local Draw = require("api.Draw")
 
 local function load_towns(north_tyris)
+   local targets = {}
    for _, area in Area.iter_in_parent(north_tyris) do
       -- See if there are any maps in this area that need early
       -- initialization.
@@ -23,14 +25,19 @@ local function load_towns(north_tyris)
          -- (delivery, escort) have proper connections to one another
          -- ahead of time.
          for _, floor in ipairs(area.metadata.town_floors) do
-            local ok, map = assert(area:load_or_generate_floor(floor))
-
-            -- Initialize quests, etc. in this map. (initialize_map() in events/map_init.lua)
-            map:emit("base.on_map_initialize", {load_type = "initialize"})
-
-            Map.save(map)
+            targets[#targets + 1] = { area = area, floor = floor }
          end
       end
+   end
+
+   for i, target in ipairs(targets) do
+      Draw.draw_loading_status(("Đang khởi tạo thế giới... (%d/%d)"):format(i, #targets), true)
+      local ok, map = assert(target.area:load_or_generate_floor(target.floor))
+
+      -- Initialize quests, etc. in this map. (initialize_map() in events/map_init.lua)
+      map:emit("base.on_map_initialize", {load_type = "initialize"})
+
+      Map.save(map)
    end
 end
 
@@ -62,6 +69,7 @@ local function start(self, player)
    Map.save(north_tyris)
 
    -- Generate adventurers.
+   Draw.draw_loading_status("Đang tạo nhà thám hiểm...", true)
    Adventurer.initialize()
 
    -- NOTE: We have to update the outer map parameters here, or we won't know

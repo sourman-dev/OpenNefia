@@ -5,6 +5,8 @@ local CircularBuffer = require("api.CircularBuffer")
 local save = require("internal.global.save")
 local config = require("internal.config")
 local IEventEmitter = require("api.IEventEmitter")
+local I18N = require("api.I18N")
+local draw = require("internal.draw")
 
 local UiMessageWindow = class.class("UiMessageWindow", {IUiWidget, IEventEmitter})
 
@@ -49,7 +51,8 @@ function UiMessageWindow:handle_on_hud_message(params)
 end
 
 function UiMessageWindow:default_widget_position(x, y, width, height)
-   return x + 124, height - (72 + 16), width - 124, 72
+   local msg_h = draw.get_message_window_height()
+   return x + 124, height - draw.get_hud_bottom_height(), width - 124, msg_h
 end
 
 function UiMessageWindow:default_widget_z_order()
@@ -125,21 +128,51 @@ function UiMessageWindow:push_text(text, color)
    local first = self.each_line:get(1)
    local work = ""
 
-   -- HACK: love2d's text wrapping doesn't work with CJK, because it
-   -- uses the last position of an ASCII halfwidth character to do
-   -- wrapping. But this solution is really inefficient...
-   for _, s in utf8.chars(text) do
-      -- TODO: handle halfwidth text wrapping (English)
-      local width = Draw.text_width(s)
-      if first.width + width > self.width - self.padding then
-         first.text[#first.text+1] = {color = color, text = work, width = first.width}
-         self:newline()
-         first = self.each_line:get(1)
-         work = ""
-      end
+   if I18N.is_fullwidth() then
+      for _, s in utf8.chars(text) do
+         local width = Draw.text_width(s)
+         if first.width + width > self.width - self.padding then
+            first.text[#first.text+1] = {color = color, text = work, width = first.width}
+            self:newline()
+            first = self.each_line:get(1)
+            work = ""
+         end
 
-      work = work .. s
-      first.width = first.width + width
+         work = work .. s
+         first.width = first.width + width
+      end
+   else
+      local max_w = self.width - self.padding
+      for token in text:gmatch("%S*%s*") do
+         if token ~= "" then
+            local t_width = Draw.text_width(token)
+            if first.width > 0 and first.width + t_width > max_w then
+               first.text[#first.text+1] = {color = color, text = work, width = first.width}
+               self:newline()
+               first = self.each_line:get(1)
+               work = ""
+               token = token:gsub("^%s+", "")
+               t_width = Draw.text_width(token)
+            end
+
+            if t_width > max_w then
+               for _, s in utf8.chars(token) do
+                  local w = Draw.text_width(s)
+                  if first.width + w > max_w and first.width > 0 then
+                     first.text[#first.text+1] = {color = color, text = work, width = first.width}
+                     self:newline()
+                     first = self.each_line:get(1)
+                     work = ""
+                  end
+                  work = work .. s
+                  first.width = first.width + w
+               end
+            else
+               work = work .. token
+               first.width = first.width + t_width
+            end
+         end
+      end
    end
 
    first.text[#first.text+1] = {color = color, text = work, width = Draw.text_width(work)}

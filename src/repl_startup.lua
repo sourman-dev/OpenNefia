@@ -3,28 +3,36 @@
 --- environment. Any globals set here will be accessable in the REPL.
 ---
 
-Tools = require("mod.tools.api.Tools")
+local function try_require(path)
+   local ok, mod = pcall(require, path)
+   if ok then
+      return mod
+   end
+   return nil
+end
+
+Tools = try_require("mod.tools.api.Tools")
 Itemgen = require("mod.elona.api.Itemgen")
 Charagen = require("mod.elona.api.Charagen")
 Compat = require("mod.elona_sys.api.Compat")
-Benchmark = require("mod.tools.api.Benchmark")
+Benchmark = try_require("mod.tools.api.Benchmark")
 Magic = require("mod.elona_sys.api.Magic")
 Effect = require("mod.elona.api.Effect")
 Quest = require("mod.elona_sys.api.Quest")
 Scene = require("mod.elona_sys.scene.api.Scene")
 ElonaCommand = require("mod.elona.api.ElonaCommand")
-PicViewer = require("mod.tools.api.PicViewer")
+PicViewer = try_require("mod.tools.api.PicViewer")
 Skill = require("mod.elona_sys.api.Skill")
 Wish = require("mod.elona.api.Wish")
-PlotViewer = require("mod.plot.api.PlotViewer")
+PlotViewer = try_require("mod.plot.api.PlotViewer")
 Weather = require("mod.elona.api.Weather")
-TreemapViewer = require("mod.treemap.api.gui.TreemapViewer")
+TreemapViewer = try_require("mod.treemap.api.gui.TreemapViewer")
 MapEdit = require("mod.elona.api.MapEdit")
-UiTestPrompt = require("mod.tools.api.UiTestPrompt")
+UiTestPrompt = try_require("mod.tools.api.UiTestPrompt")
 Sidequest = require("mod.elona_sys.sidequest.api.Sidequest")
-MapViewer = require("mod.tools.api.MapViewer")
-MapEditor = require("mod.map_editor.api.MapEditor")
-MapSerial = require("mod.tools.api.MapSerial")
+MapViewer = try_require("mod.tools.api.MapViewer")
+MapEditor = try_require("mod.map_editor.api.MapEditor")
+MapSerial = try_require("mod.tools.api.MapSerial")
 
 Log.set_level("info")
 

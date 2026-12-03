@@ -1,0 +1,32 @@
+# OpenNefia controls for PortMaster / XF40H
+# Hold Select + Start to force quit (PortMaster default)
+
+back = i
+start = esc
+
+a = enter
+b = leftshift
+x = x
+y = z
+
+l1 = g
+r1 = f
+l2 = kp_minus
+r2 = kp_plus
+l3 = a
+r3 = f6
+
+up = up
+down = down
+left = left
+right = right
+
+left_analog_up = up
+left_analog_down = down
+left_analog_left = left
+left_analog_right = right
+
+right_analog_up = kp_8
+right_analog_down = kp_2
+right_analog_left = kp_4
+right_analog_right = kp_6

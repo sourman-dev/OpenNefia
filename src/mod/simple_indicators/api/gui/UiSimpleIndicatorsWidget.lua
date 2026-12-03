@@ -14,7 +14,7 @@ function UiSimpleIndicatorsWidget:default_widget_position(x, y, width, height)
    Draw.set_font(13)
    local th = Draw.text_height()
    height = #self.indicators * th
-   return 10, Gui.message_window_y() - 30 - height, width, height
+   return 10, Draw.get_height() - Gui.hud_bottom_height() - 14 - height, width, height
 end
 
 function UiSimpleIndicatorsWidget:default_widget_refresh(player)
@@ -39,7 +39,7 @@ function UiSimpleIndicatorsWidget:set_data(player)
    Draw.set_font(13)
    local th = Draw.text_height()
    self.height = #self.indicators * th
-   self.y = Gui.message_window_y() - 30 - self.height
+   self.y = Draw.get_height() - Gui.hud_bottom_height() - 14 - self.height
 end
 
 function UiSimpleIndicatorsWidget:relayout(x, y)

@@ -72,6 +72,9 @@ Draw.create_canvas = love.graphics.newCanvas
 
 Draw.copy_to_canvas = draw.copy_to_canvas
 
+--- @function Draw.draw_loading_status
+Draw.draw_loading_status = draw.draw_loading_status
+
 
 Draw.add_global_draw_callback = draw.add_global_draw_callback
 

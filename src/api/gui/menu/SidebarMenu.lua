@@ -72,7 +72,7 @@ function SidebarMenu:on_select_item()
 end
 
 function SidebarMenu:relayout(x, y, width, height)
-   self.width = 780
+   self.width = math.min(780, Draw.get_width() - 16)
    self.height = 496
    self.x, self.y = Ui.params_centered(self.width, self.height, self.in_game)
 

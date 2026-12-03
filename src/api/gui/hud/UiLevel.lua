@@ -2,6 +2,7 @@ local Draw = require("api.Draw")
 local ISettable = require("api.gui.ISettable")
 local IUiWidget = require("api.gui.IUiWidget")
 local UiTheme = require("api.gui.UiTheme")
+local draw = require("internal.draw")
 
 local UiLevel = class.class("UiLevel", {IUiWidget, ISettable})
 
@@ -14,7 +15,7 @@ function UiLevel:set_data(level, exp)
 end
 
 function UiLevel:default_widget_position(x, y, width, height)
-   return x + 4, height - (72 + 16) - 16
+   return x + 4, height - draw.get_hud_bottom_height() - 16
 end
 
 function UiLevel:default_widget_refresh(player)

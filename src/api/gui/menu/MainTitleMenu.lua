@@ -46,7 +46,7 @@ function MainTitleMenu:init()
    if I18N.language() == "jp" then
       title_str = "冒険の道標"
    else
-      title_str = "Starting Menu"
+      title_str = I18N.get_optional("main_menu.title_menu.title") or "Starting Menu"
    end
 
    local data = {
@@ -64,6 +64,9 @@ function MainTitleMenu:init()
          entry.subtext = ""
        else
          entry.text = I18N.get(entry.text)
+         if not I18N.is_fullwidth() then
+            entry.subtext = ""
+         end
        end
    end
 

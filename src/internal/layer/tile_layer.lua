@@ -39,8 +39,16 @@ end
 function tile_layer:relayout()
 end
 
+function tile_layer:set_map_size(width, height)
+   self.width = width
+   self.height = height
+   self.tile_batch.width = width
+   self.tile_batch.height = height
+end
+
 function tile_layer:reset()
    self.batch_inds = {}
+   self.tile_batch:set_tiles({})
 end
 
 function tile_layer:update(map, dt, screen_updated)

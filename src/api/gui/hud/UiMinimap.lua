@@ -1,6 +1,7 @@
 local IUiWidget = require("api.gui.IUiWidget")
 local UiTheme = require("api.gui.UiTheme")
 local Draw = require("api.Draw")
+local draw = require("internal.draw")
 
 local UiMinimap = class.class("UiMinimap", IUiWidget)
 
@@ -13,7 +14,8 @@ function UiMinimap:init()
 end
 
 function UiMinimap:default_widget_position(x, y, width, height)
-   return 1, height - (16 + 72), 120, 16 + 72
+   local bottom_h = draw.get_hud_bottom_height()
+   return 1, height - bottom_h, 120, bottom_h
 end
 
 function UiMinimap:default_widget_refresh(player)
@@ -83,7 +85,7 @@ end
 function UiMinimap:draw()
    -- TODO correct offsets
    Draw.set_color(255, 255, 255)
-   self.t.base.hud_minimap:draw(self.x, self.y+1)
+   self.t.base.hud_minimap:draw(self.x, self.y+1, self.width, self.height - 1)
 
    self.tile_batch:draw(self.x, self.y+3, self.width, self.height)
 

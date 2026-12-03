@@ -2,6 +2,9 @@ local Draw = require("api.Draw")
 local ISettable = require("api.gui.ISettable")
 local IUiWidget = require("api.gui.IUiWidget")
 local UiTheme = require("api.gui.UiTheme")
+local draw = require("internal.draw")
+
+local is_portmaster = os.getenv("PORTMASTER") == "1"
 
 local UiStatsBar = class.class("UiStatsBar", {ISettable, IUiWidget})
 
@@ -45,9 +48,9 @@ function UiStatsBar:set_data(player)
    self.map_name = map and map.name or ""
 
    self.map_level = map and map.level_text or ""
-   local max_width = 16
+   local max_width = is_portmaster and 10 or 16
    if string.nonempty(self.map_level) then
-      max_width = 12
+      max_width = is_portmaster and 8 or 12
    end
    if utf8.wide_len(self.map_name) > max_width then
       self.map_name = utf8.wide_sub(self.map_name, 0, max_width)
@@ -55,7 +58,8 @@ function UiStatsBar:set_data(player)
 end
 
 function UiStatsBar:default_widget_position(x, y, width, height)
-   return x, height - 16, width, 16
+   local bar_h = draw.get_stats_bar_height()
+   return x, height - bar_h, width, bar_h
 end
 
 function UiStatsBar:default_widget_z_order()
@@ -89,6 +93,55 @@ function UiStatsBar:draw()
    -- bar
    Draw.set_color(255, 255, 255)
    self.i_hud_bar:draw_bar(self.x, self.y, self.width)
+   if self.height > 16 then
+      self.i_hud_bar:draw_bar(self.x, self.y + self.height - 16, self.width)
+   end
+
+   local y_off = math.floor((self.height - 16) / 2)
+
+   if self.width <= 760 then
+      -- Handheld compact 720px layout
+      self.t.base.map_name_icon:draw(self.x + 122, self.y + y_off)
+      Draw.set_font(self.t.base.map_name_font)
+      Draw.set_color(self.t.base.text_color)
+      Draw.text(self.map_name, self.x + 140, self.y + y_off + 2)
+      if string.nonempty(self.map_level) then
+         Draw.text(self.map_level, self.x + 204, self.y + y_off + 2)
+      end
+
+      local attr_start = self.x + 230
+      local item_width = math.floor((self.width - 230 - 20) / 10)
+      Draw.set_color(255, 255, 255)
+      for i, a in ipairs(ATTRS) do
+         local ix = attr_start + (i - 1) * item_width
+         self.t.base.hud_skill_icons:draw_region(i, ix, self.y + y_off + 1)
+      end
+
+      Draw.set_font(self.t.base.attribute_font)
+      local ty = self.y + y_off + 1
+      for i, a in ipairs(ATTRS) do
+         local tx = attr_start + (i - 1) * item_width + 16
+         local color = self.t.base.text_color
+         if a == "elona.stat_speed" then
+            if self.stats.original_speed > self.stats.final_speed then
+               color = self.t.base.stat_penalty_color
+            elseif self.stats.original_speed < self.stats.final_speed then
+               color = self.t.base.stat_bonus_color
+            end
+            Draw.text(tostring(self.stats.final_speed), tx, ty, color)
+         elseif a == "dv_pv" then
+            local dv_pv = string.format("%d/%d", self.stats["dv"], self.stats["pv"])
+            Draw.text(dv_pv, tx, ty, color)
+         else
+            local adj = self.stat_adjusts[a]
+            if adj < 0 then
+               color = self.t.base.stat_penalty_color
+            end
+            Draw.text(tostring(self.stats[a]), tx, ty, color)
+         end
+      end
+      return
+   end
 
    -- map name
    self.t.base.map_name_icon:draw(self.x + 136 + 6, self.y)

@@ -83,6 +83,7 @@ function Pcc:refresh()
    local canvas = love.graphics.newCanvas(128, 192)
 
    Draw.with_canvas(canvas, function()
+                       love.graphics.clear(0, 0, 0, 0)
                        for _, _, part in self.parts:iterate() do
                           local image = assert(bmp_convert.load_image(part.image, part.key_color))
                           if part.color then
@@ -99,10 +100,8 @@ function Pcc:refresh()
    if self.image then
       self.image:release()
    end
-   self.image = love.graphics.newImage(canvas:newImageData())
-   self.image:setFilter("nearest", "nearest", 1)
-
-   canvas:release()
+   canvas:setFilter("nearest", "nearest", 1)
+   self.image = canvas
 
    for i = 1, 16 do
       local x = math.floor((i-1) / 4)
@@ -114,7 +113,10 @@ function Pcc:refresh()
 end
 
 function Pcc:release()
-   self.image:release()
+   if self.image then
+      self.image:release()
+      self.image = nil
+   end
 end
 
 function Pcc:on_scroll()
