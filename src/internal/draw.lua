@@ -10,8 +10,11 @@ end
 
 local draw = {}
 
-local WIDTH = 800
+local is_portmaster = os.getenv("PORTMASTER") == "1"
+local WIDTH = is_portmaster and 720 or 800
 local HEIGHT = 600
+local virtual_width = WIDTH
+local virtual_height = HEIGHT
 
 local canvas = nil
 local canvas_last = nil
@@ -47,6 +50,24 @@ local function create_canvas(w, h)
 end
 
 local function set_window_mode(width, height, window_mode)
+   if is_portmaster then
+      local cur_w, cur_h = love.graphics.getWidth(), love.graphics.getHeight()
+      if cur_w <= 0 or cur_h <= 0 then
+         local success = love.window.setMode(0, 0, {
+            fullscreen = true,
+            fullscreentype = "desktop",
+            vsync = true,
+            resizable = false,
+         })
+         if not success then
+            error("Could not initialize display.")
+         end
+         cur_w, cur_h = love.graphics.getWidth(), love.graphics.getHeight()
+      end
+      draw.resize(cur_w, cur_h)
+      return
+   end
+
    window_mode = window_mode or {}
    window_mode.minwidth = 800
    window_mode.minheight = 600
@@ -62,7 +83,7 @@ local function set_window_mode(width, height, window_mode)
 end
 
 function draw.get_width()
-   local actual_width = love.graphics.getWidth()
+   local actual_width = virtual_width
    if use_logical then
       return math.clamp(lw, WIDTH, math.max(actual_width - lx, WIDTH))
    end
@@ -70,7 +91,7 @@ function draw.get_width()
 end
 
 function draw.get_height()
-   local actual_height = love.graphics.getHeight()
+   local actual_height = virtual_height
    if use_logical then
       return math.clamp(lh, HEIGHT, math.max(actual_height - ly, HEIGHT))
    end
@@ -78,11 +99,11 @@ function draw.get_height()
 end
 
 function draw.get_actual_width()
-   return love.graphics.getWidth()
+   return virtual_width
 end
 
 function draw.get_actual_height()
-   return love.graphics.getHeight()
+   return virtual_height
 end
 
 function draw.get_logical_viewport_bounds()
@@ -180,11 +201,24 @@ end
 function draw.draw_outer_end(c)
    love.graphics.setCanvas()
 
-   love.graphics.setColor(1, 1, 1, 1)
-   love.graphics.setBlendMode("alpha", "premultiplied")
+   local target = c or canvas_final
+   local sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
+   local cw, ch = target:getDimensions()
 
-   love.graphics.setShader(gamma_correct)
-   love.graphics.draw(c or canvas_final)
+   love.graphics.setColor(1, 1, 1, 1)
+   if sw ~= cw or sh ~= ch then
+      love.graphics.clear(0, 0, 0, 1)
+      love.graphics.setBlendMode("alpha", "premultiplied")
+      love.graphics.setShader(gamma_correct)
+      local scale = math.min(sw / cw, sh / ch)
+      local ox = math.floor((sw - cw * scale) / 2)
+      local oy = math.floor((sh - ch * scale) / 2)
+      love.graphics.draw(target, ox, oy, 0, scale, scale)
+   else
+      love.graphics.setBlendMode("alpha", "premultiplied")
+      love.graphics.setShader(gamma_correct)
+      love.graphics.draw(target)
+   end
    love.graphics.setShader()
 
    love.graphics.setBlendMode("alpha")
@@ -488,8 +522,20 @@ function draw.get_tiled_width()
    return coords:get_tiled_width(draw.get_width())
 end
 
+function draw.get_message_window_height()
+   return is_portmaster and 104 or 72
+end
+
+function draw.get_stats_bar_height()
+   return is_portmaster and 24 or 16
+end
+
+function draw.get_hud_bottom_height()
+   return draw.get_message_window_height() + draw.get_stats_bar_height()
+end
+
 function draw.get_tiled_height()
-   return coords:get_tiled_height(draw.get_height() - (72 + 16))
+   return coords:get_tiled_height(draw.get_height() - draw.get_hud_bottom_height())
 end
 
 function draw.with_canvas(other_canvas, f, ...)
@@ -532,6 +578,8 @@ function draw.use_shader(filename)
 end
 
 local FALLBACK_FONT = fs.join("data/font", "kochi-gothic-subst.ttf")
+local VI_FONT = fs.join("data/font", "vietnamese.ttf")
+local VI_BOLD_FONT = fs.join("data/font", "vietnamese-bold.ttf")
 local default_font = FALLBACK_FONT
 
 function draw.set_default_font(font)
@@ -549,15 +597,28 @@ function draw.set_font(size, style, filename)
    end
    assert(type(size) == "number")
    style = style or "normal"
+   if not filename then
+      local i18n_mod = package.loaded["internal.i18n"]
+      if i18n_mod and i18n_mod.language == "vi" then
+         if style == "bold" and fs.exists(VI_BOLD_FONT) then
+            filename = VI_BOLD_FONT
+         elseif fs.exists(VI_FONT) then
+            filename = VI_FONT
+         end
+      end
+   end
    filename = filename or default_font
-   if not font_cache[size] then font_cache[size] = setmetatable({}, { __mode = "v" }) end
-   if not font_cache[size][filename] then
-      local font = love.graphics.newFont(filename, size, "mono")
-      font:setFilter("nearest", "nearest", 1)
-      font_cache[size][filename] = font
+   local effective_size = is_portmaster and math.min(math.floor(size * 1.2 + 0.5), size + 4) or size
+   if not font_cache[effective_size] then font_cache[effective_size] = setmetatable({}, { __mode = "v" }) end
+   if not font_cache[effective_size][filename] then
+      local hinting = (is_portmaster or filename == VI_FONT or filename == VI_BOLD_FONT) and "normal" or "mono"
+      local filter = is_portmaster and "linear" or "nearest"
+      local font = love.graphics.newFont(filename, effective_size, hinting)
+      font:setFilter(filter, filter, 1)
+      font_cache[effective_size][filename] = font
    end
 
-   love.graphics.setFont(font_cache[size][filename])
+   love.graphics.setFont(font_cache[effective_size][filename])
 end
 
 -- Function called when an error is caught by the main loop.
@@ -649,23 +710,56 @@ end
 --
 
 function draw.resize(actual_width, actual_height)
+   virtual_width = math.max(actual_width or WIDTH, WIDTH)
+   virtual_height = math.max(actual_height or HEIGHT, HEIGHT)
+
    local width = draw.get_width()
    local height = draw.get_height()
 
    draw.resize_logical(width, height)
 
-   error_canvas = create_canvas(actual_width, actual_height)
-   canvas_final = create_canvas(actual_width, actual_height)
+   error_canvas = create_canvas(virtual_width, virtual_height)
+   canvas_final = create_canvas(virtual_width, virtual_height)
 
    for tag, entry in pairs(global_layers) do
-      entry.layer:relayout(0, 0, actual_width, actual_height)
+      entry.layer:relayout(0, 0, virtual_width, virtual_height)
    end
 
-   global_widgets:relayout(0, 0, actual_width, actual_height)
+   global_widgets:relayout(0, 0, virtual_width, virtual_height)
 
    require("api.Gui").update_screen()
 
    collectgarbage()
+end
+
+function draw.draw_loading_status(message, portmaster_only)
+   if (portmaster_only and not is_portmaster) or love == nil or love.graphics == nil then
+      return
+   end
+   love.graphics.push("all")
+   love.graphics.origin()
+   love.graphics.setScissor()
+   love.graphics.setCanvas()
+   local sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
+   draw.set_font(16, "bold")
+   local font = love.graphics.getFont()
+   local tw = font:getWidth(message)
+   local th = font:getHeight()
+   local bw = math.min(sw - 40, math.max(320, tw + 48))
+   local bh = th + 28
+   local bx = math.floor((sw - bw) / 2)
+   local by = math.floor((sh - bh) / 2)
+   love.graphics.setColor(0, 0, 0, 0.85)
+   love.graphics.rectangle("fill", bx, by, bw, bh, 6, 6)
+   love.graphics.setColor(0.75, 0.65, 0.45, 1)
+   love.graphics.rectangle("line", bx, by, bw, bh, 6, 6)
+   love.graphics.setColor(1, 1, 1, 1)
+   love.graphics.printf(message, bx + 12, by + 14, bw - 24, "center")
+   love.graphics.pop()
+   love.graphics.present()
+   if love.event then
+      love.event.pump()
+   end
 end
 
 return draw

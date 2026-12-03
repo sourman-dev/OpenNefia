@@ -65,7 +65,7 @@ function Talk.gen_text(chara, talk_event_id, args)
       local tone_proto = data["base.tone"][tone_id]
 
       if tone_proto then
-         local lang = tone_proto.texts[I18N.language()]
+         local lang = tone_proto.texts[I18N.language()] or tone_proto.texts["en"]
          if lang then
             local texts = lang[talk_event_id]
             if texts then

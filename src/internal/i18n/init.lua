@@ -37,7 +37,7 @@ reify_one = function(_db, item, key)
    end
 end
 
-function i18n.load_single_translation(path, merged, localize, namespace)
+function i18n.load_single_translation(path, merged, localize, namespace, env_override)
    path = fs.normalize(path)
    Log.debug("Loading translations at %s", path)
    local chunk, err = love.filesystem.load(path)
@@ -46,7 +46,7 @@ function i18n.load_single_translation(path, merged, localize, namespace)
       error("Error loading translations:\n\t" .. err)
    end
 
-   setfenv(chunk, i18n.env)
+   setfenv(chunk, env_override or i18n.env)
 
    local ok, result = xpcall(chunk, function(err) return debug.traceback(err, 2) end)
 
@@ -79,18 +79,45 @@ function i18n.load_single_translation(path, merged, localize, namespace)
 end
 
 local load_translations
-load_translations = function(path, merged, localize, namespace)
+load_translations = function(path, merged, localize, namespace, env_override)
    merged[namespace] = merged[namespace] or {}
 
    for _, file in fs.iter_directory_items(path) do
       local full_path = fs.join(path, file)
       if fs.is_file(full_path) and fs.can_load(full_path) then
-         i18n.load_single_translation(full_path, merged[namespace], localize, namespace)
+         i18n.load_single_translation(full_path, merged[namespace], localize, namespace, env_override)
       end
    end
 end
 
 i18n.load_translations = load_translations
+
+local function load_language_code(lang_code, env_tbl, force)
+   if i18n.db[lang_code] == nil or force then
+      i18n.db[lang_code] = {}
+   end
+   if i18n.data[lang_code] == nil or force then
+      i18n.data[lang_code] = {}
+   end
+
+   for _, m in mod.iter_loaded() do
+      local locale_folder = fs.join(m.root_path, "locale")
+
+      if fs.is_directory(locale_folder) then
+         local path = fs.join(locale_folder, lang_code)
+         if fs.is_directory(path) then
+            i18n.load_translations(path, i18n.db[lang_code], i18n.data[lang_code], "base", env_tbl)
+            for _, item in fs.iter_directory_items(path) do
+               local full_path = fs.join(path, item)
+               if fs.is_directory(full_path) then
+                  local namespace = item
+                  i18n.load_translations(full_path, i18n.db[lang_code], i18n.data[lang_code], namespace, env_tbl)
+               end
+            end
+         end
+      end
+   end
+end
 
 function i18n.switch_language(lang, force)
    local lang_data = data["base.language"]:ensure(lang)
@@ -105,34 +132,22 @@ function i18n.switch_language(lang, force)
    i18n.env["get"] = i18n.get
    i18n.env["rnd"] = Rand.rnd
 
-   if i18n.db[i18n.language] == nil or force then
-      i18n.db[i18n.language] = {}
-   end
-   if i18n.data[i18n.language] == nil or force then
-      i18n.data[i18n.language] = {}
-   end
-
    i18n.index = nil
+   i18n.key_index = nil
 
    local sw = Stopwatch:new()
 
-   for _, mod in mod.iter_loaded() do
-      local locale_folder = fs.join(mod.root_path, "locale")
-
-      if fs.is_directory(locale_folder) then
-         local path = fs.join(locale_folder, i18n.language)
-         if fs.is_directory(path) then
-            i18n.load_translations(path, i18n.db[i18n.language], i18n.data[i18n.language], "base")
-            for _, item in fs.iter_directory_items(path) do
-               local full_path = fs.join(path, item)
-               if fs.is_directory(full_path) then
-                  local namespace = item
-                  i18n.load_translations(full_path, i18n.db[i18n.language], i18n.data[i18n.language], namespace)
-               end
-            end
-         end
+   -- Preload English tables with the English env as a safe fallback for partial translations.
+   if i18n.language ~= "en" and (i18n.db["en"] == nil or force) then
+      local ok_en, en_env = pcall(require, "internal.i18n.env.en")
+      if ok_en then
+         en_env["get"] = i18n.get
+         en_env["rnd"] = Rand.rnd
+         load_language_code("en", en_env, force)
       end
    end
+
+   load_language_code(i18n.language, i18n.env, force)
 
    Log.debug("Translations for language '%s' loaded in %02.02fms", i18n.language_id, sw:measure())
 end
@@ -159,13 +174,24 @@ local function get_namespace_and_key(key)
    return key:sub(1, pos-1), key:sub(pos+1)
 end
 
-function i18n.get_array(full_key, ...)
-   local namespace, key = get_namespace_and_key(full_key)
-   local root = i18n.db[i18n.language][namespace]
+local function lookup_db_entry(lang_code, namespace, key)
+   local root = i18n.db[lang_code]
    if not root then
       return nil
    end
-   local entry = root[key]
+   local ns = root[namespace]
+   if not ns then
+      return nil
+   end
+   return ns[key]
+end
+
+function i18n.get_array(full_key, ...)
+   local namespace, key = get_namespace_and_key(full_key)
+   local entry = lookup_db_entry(i18n.language, namespace, key)
+   if entry == nil and i18n.language ~= "en" then
+      entry = lookup_db_entry("en", namespace, key)
+   end
    if not entry then
       return nil
    end
@@ -181,15 +207,10 @@ end
 
 function i18n.get(full_key, ...)
    local namespace, key = get_namespace_and_key(full_key)
-   local root = i18n.db[i18n.language]
-   if not root then
-      return nil
+   local entry = lookup_db_entry(i18n.language, namespace, key)
+   if entry == nil and i18n.language ~= "en" then
+      entry = lookup_db_entry("en", namespace, key)
    end
-   local ns = root[namespace]
-   if not ns then
-      return nil
-   end
-   local entry = ns[key]
    if not entry then
       return nil
    end
@@ -211,18 +232,22 @@ function i18n.get(full_key, ...)
    return nil
 end
 
+local function lookup_data_entry(lang_code, _type, _id, key)
+   local cache = i18n.data[lang_code]
+   if cache == nil or cache[_type] == nil or cache[_type][_id] == nil then
+      return nil
+   end
+   return cache[_type][_id][key]
+end
+
 function i18n.localize(_type, _id, key, ...)
-   local cache = i18n.data[i18n.language]
-
-   if cache[_type] == nil then
+   local entry = lookup_data_entry(i18n.language, _type, _id, key)
+   if entry == nil and i18n.language ~= "en" then
+      entry = lookup_data_entry("en", _type, _id, key)
+   end
+   if entry == nil then
       return nil
    end
-   local for_type = cache[_type]
-   if for_type[_id] == nil then
-      return nil
-   end
-
-   local entry = for_type[_id][key]
 
    if type(entry) == "table" and entry[1] then
       entry = Rand.choice(entry)

@@ -188,6 +188,20 @@ data:add_multi(
             local filter = function(m) return m.width >= 800 and m.height >= 600 end
             local choices = fun.iter(modes):filter(filter):to_list()
 
+            -- Fallback for handheld / small screens (e.g. XF40H 720x720) where
+            -- no display mode meets 800x600.
+            if #choices == 0 then
+               choices = fun.iter(modes):to_list()
+            end
+            if #choices == 0 then
+               local w, h = love.graphics.getWidth(), love.graphics.getHeight()
+               if w > 0 and h > 0 then
+                  choices = { { width = w, height = h } }
+               else
+                  choices = { { width = 800, height = 600 } }
+               end
+            end
+
             -- Display screen resolutions from smallest to largest.
             -- I'm not sure if LÖVE always returns them in the correct order
             -- between Windows and Linux.
@@ -671,7 +685,7 @@ data:add_multi(
 
          type = "data_id",
          data_type = "base.language",
-         default = "base.english",
+         default = "base.vietnamese",
 
          on_changed = function(v)
             local I18N = require("api.I18N")

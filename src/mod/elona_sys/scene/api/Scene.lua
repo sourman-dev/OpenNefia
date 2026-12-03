@@ -13,7 +13,7 @@ function Scene.play(scene_id)
       return
    end
    local scene_proto = data["elona_sys.scene"]:ensure(scene_id)
-   local scene_data = scene_proto.content[I18N.language()]
+   local scene_data = scene_proto.content[I18N.language()] or scene_proto.content["en"]
 
    if scene_data then
       SceneLayer:new(scene_data):query()

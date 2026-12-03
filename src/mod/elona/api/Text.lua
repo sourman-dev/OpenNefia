@@ -10,7 +10,7 @@ local names = nil
 local titles = {}
 
 local function convert_en(text)
-   if I18N.language() ~= "en" or text:len() == 0 then
+   if I18N.language() == "jp" or text:len() == 0 then
       return text
    end
 
@@ -26,7 +26,7 @@ end
 
 local function random_name_internal()
    local ind = 1
-   if I18N.language() == "en" then
+   if I18N.language() ~= "jp" then
       ind = 2
    end
 
@@ -72,6 +72,41 @@ function Text.random_name()
    end
 
    return fun.tabulate(random_name_internal):filter(function(i) return i end):nth(1)
+end
+
+local MALE_ENGLISH_NAMES = {
+   "Arthur", "Alaric", "Caleb", "Dorian", "Edward", "Eric", "Felix", "Gideon",
+   "Hector", "Isaac", "Julian", "Kael", "Leon", "Lucas", "Marcus", "Nathan",
+   "Oliver", "Owen", "Roland", "Rowan", "Sebastian", "Theo", "Tristan", "Victor",
+   "William", "Aiden", "Damian", "Ethan", "Gabriel", "Henry", "Jasper", "Liam",
+   "Miles", "Nolan", "Oscar", "Rafael", "Simon", "Tobias", "Vincent", "Xavier",
+}
+
+local FEMALE_ENGLISH_NAMES = {
+   "Alice", "Amelia", "Aria", "Aurora", "Beatrice", "Clara", "Diana", "Elena",
+   "Elise", "Evelyn", "Fiona", "Freya", "Grace", "Hannah", "Iris", "Isabella",
+   "Julia", "Klara", "Lillian", "Luna", "Lydia", "Maya", "Nadia", "Nora",
+   "Olivia", "Rosalie", "Selene", "Sophia", "Sylvia", "Valerie", "Victoria", "Violet",
+   "Astrid", "Camille", "Celine", "Eleanor", "Hazel", "Helena", "Ivy", "Naomi",
+}
+
+function Text.random_english_name(gender, prev_name)
+   local pool
+   if gender == "male" then
+      pool = MALE_ENGLISH_NAMES
+   elseif gender == "female" then
+      pool = FEMALE_ENGLISH_NAMES
+   else
+      pool = {}
+      for _, n in ipairs(MALE_ENGLISH_NAMES) do pool[#pool + 1] = n end
+      for _, n in ipairs(FEMALE_ENGLISH_NAMES) do pool[#pool + 1] = n end
+   end
+
+   local picked = Rand.choice(pool)
+   if prev_name and #pool > 1 and picked == prev_name then
+      picked = Rand.choice(pool)
+   end
+   return picked
 end
 
 local function random_title_internal(kind)
@@ -141,7 +176,7 @@ local function random_title_internal(kind)
          return nil
       end
 
-      if I18N.language() == "en" then
+      if I18N.language() ~= "jp" then
          it = convert_en(it)
       end
 

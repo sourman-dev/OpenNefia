@@ -663,6 +663,179 @@ function itemname.en(item, amount, no_article)
    -- <<<<<<<< shade2/item_func.hsp:685 	return s ..
 end
 
+function itemname.vi(item, amount, no_article)
+   local _id = item._id
+   local quality = item:calc("quality")
+   local identify = item:calc("identify_state")
+   local curse = item:calc("curse_state")
+   local name = I18N.localize("base.item", _id, "name")
+
+   local food = item:get_aspect(IItemFood)
+   local is_cooked_dish = food and food:is_cooked_dish(item)
+
+   local s = ""
+   if amount > 1 then
+      s = ("%d "):format(amount)
+   end
+
+   if identify >= IdentifyState.Full then
+      if curse == CurseState.Blessed then
+         s = s .. I18N.get("ui.curse_state.blessed") .. " "
+      elseif curse == CurseState.Cursed then
+         s = s .. I18N.get("ui.curse_state.cursed") .. " "
+      elseif curse == CurseState.Doomed then
+         s = s .. I18N.get("ui.curse_state.doomed") .. " "
+      end
+   end
+
+   if item.material == "elona.fresh" then
+      if food and food:is_rotten(item) then
+         s = s .. (I18N.get_optional("item.rotten") or "bị thiu ")
+      end
+   end
+
+   local skip = false
+   if is_cooked_dish then
+      skip = true
+   end
+   if (item.params.furniture_quality or 0) > 0 then
+      s = s .. I18N.get("ui.furniture._" .. item.params.furniture_quality) .. " "
+   end
+
+   if _id == "elona.material_kit" then
+      s = s .. I18N.get("item_material." .. item.material .. ".name") .. " "
+   end
+
+   if item:has_category("elona.furniture") and item.material then
+      s = s .. I18N.get("item_material." .. item.material .. ".name") .. " "
+   end
+
+   if _id == "elona.gift" then
+      s = s .. I18N.localize("base.item", _id, "ranks._" .. item.params.gift_value) .. " "
+   end
+
+   if not skip then
+      local unknown_name = Text.unidentified_item_name(item)
+      if identify == IdentifyState.None then
+         s = s .. unknown_name
+      elseif identify < IdentifyState.Full then
+         if quality < Quality.Great or not ElonaItem.is_equipment(item) then
+            s = s .. name
+         else
+            s = s .. unknown_name
+         end
+      else
+         if quality == Quality.Unique or item:calc("is_precious") then
+            s = s .. name
+         else
+            if ElonaItem.is_equipment(item) and item.ego_enchantment then
+               s = s .. I18N.get("enchantment.item_ego.major." .. item.ego_enchantment, name)
+            else
+               s = s .. name
+            end
+
+            if ElonaItem.is_equipment(item) then
+               if item:calc("is_eternal_force") then
+                  s = s .. " Vĩnh Hằng"
+               else
+                  if item.ego_minor_enchantment then
+                     s = I18N.get("enchantment.item_ego.minor." .. item.ego_minor_enchantment, s)
+                  end
+                  if quality ~= Quality.Unique and quality >= Quality.Great then
+                     s = s .. " " .. I18N.get("item_material." .. item.material .. ".alias")
+                  else
+                     s = s .. " " .. I18N.get("item_material." .. item.material .. ".name")
+                  end
+               end
+            end
+
+            local title = item:calc("title")
+            if title == nil then
+               local title_seed = item:calc("title_seed")
+               if title_seed then
+                  title = Text.random_title("weapon", title_seed)
+               end
+            end
+
+            if title then
+               if quality == Quality.Great then
+                  s = s .. I18N.get("item.title_paren.great", title)
+               else
+                  s = s .. I18N.get("item.title_paren.god", title)
+               end
+            end
+         end
+      end
+   end
+
+   s = item_name_sub(s, item, false)
+
+   if identify >= IdentifyState.Full then
+      s = s .. item_known_info(item)
+   end
+
+   if _id == "elona.wallet" or _id == "elona.suitcase" then
+      s = s .. " (Đồ thất lạc)"
+   end
+
+   if _id == "elona.small_gamble_chest" then
+      s = s .. I18N.localize("base.item", _id, "level", item.params.chest_lockpick_difficulty)
+   end
+
+   if identify == IdentifyState.Quality and ElonaItem.is_equipment(item) then
+      local material_name = "item_material." .. item.material .. ".name"
+      s = s .. I18N.get("ui.sense_quality", "ui.quality._" .. quality, material_name)
+      if curse == CurseState.Cursed then
+         s = s .. I18N.get("item.approximate_curse_state.cursed")
+      elseif curse == CurseState.Doomed then
+         s = s .. I18N.get("item.approximate_curse_state.doomed")
+      end
+   end
+
+   if item:has_category("elona.container") then
+      if _id == "elona.shopkeepers_trunk" then
+         s = s .. I18N.localize("base.item", _id, "temporal")
+      else
+         if item.inv == nil and item.params.chest_item_level == 0 then
+            s = s .. I18N.get("item.chest_empty")
+         end
+      end
+   end
+
+   local cargo = item:get_aspect(IItemCargo)
+   if cargo then
+      local buying_price = cargo:calc(item, "buying_price")
+      if buying_price then
+         s = s .. I18N.get("item.cargo_buying_price", buying_price)
+      end
+   end
+
+   if item:calc("is_spiked_with_love_potion") then
+      s = s .. I18N.get("item.aphrodisiac")
+   end
+
+   if item:calc("is_mixed_with_poison") then
+      s = s .. I18N.get("item.poisoned")
+   end
+
+   if item.next_use_date then
+      local date = World.date_hours()
+      if date < item.next_use_date then
+         s = s .. I18N.get("item.interval", item.next_use_date - date)
+      end
+   end
+
+   if _id == "elona.shelter" then
+      s = s .. I18N.get("item.serial_no", item.params.shelter_serial_no)
+   end
+
+   for _, aspect in item:iter_aspects(IItemLocalizableExtra) do
+      s = aspect:localize_extra(s, item) or s
+   end
+
+   return s
+end
+
 function Itemname.build_name(item, amount, no_article)
    amount = amount or item.amount
 

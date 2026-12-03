@@ -13,3 +13,10 @@ data:add {
    -- language_code = "jpn"
    language_code = "jp"
 }
+
+data:add {
+   _type = "base.language",
+   _id = "vietnamese",
+
+   language_code = "vi"
+}
